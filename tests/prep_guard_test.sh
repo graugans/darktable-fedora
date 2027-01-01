@@ -28,4 +28,9 @@ grep -q 'local edit' "$tmp/w/darktable/darktable.spec" || { echo 'FAIL: edit los
 git -C "$tmp/w/darktable" commit -q -am 'local commit'
 expect_refusal 'not in patches/'
 [ "$(git -C "$tmp/w/darktable" log -1 --format=%s)" = 'local commit' ] || { echo 'FAIL: commit lost'; fail=1; }
+
+# The SRPM that build leaves in the clone is not local work.
+touch "$tmp/w/darktable/darktable-1-1.src.rpm"
+if out=$("$tmp/w/bump.sh" export 2>&1); then echo "ok: export ignores a leftover SRPM"
+else echo "FAIL: export with a leftover SRPM: $out"; fail=1; fi
 exit $fail

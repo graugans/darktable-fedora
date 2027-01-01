@@ -22,9 +22,12 @@ die() { echo "ERROR: $*" >&2; exit 1; }
 base() { cat "$PATCHES/BASE"; }
 patch_ids() { git patch-id --stable | cut -d' ' -f1 | sort; }
 
+# build leaves an SRPM in the clone; it is not local work.
+local_changes() { git -C "$PKG" status --porcelain -- ':!*.src.rpm'; }
+
 # Refuse to throw away work that exists only in the clone.
 check_clone() {
-    [ -z "$(git -C "$PKG" status --porcelain)" ] || die "darktable/ has uncommitted changes"
+    [ -z "$(local_changes)" ] || die "darktable/ has uncommitted changes"
     local extra
     extra=$(comm -23 <(git -C "$PKG" log -p "$(base)..HEAD" | patch_ids) \
                      <(find "$PATCHES" -name '*.patch' -exec cat {} + | patch_ids))
@@ -71,7 +74,7 @@ build() {
 }
 
 export_series() {
-    [ -z "$(git -C "$PKG" status --porcelain)" ] || die "commit your changes in darktable/ first"
+    [ -z "$(local_changes)" ] || die "commit your changes in darktable/ first"
     rm -f "$PATCHES"/*.patch
     git -C "$PKG" format-patch -q --zero-commit --no-signature -o "$PATCHES" "$(base)"
     ls "$PATCHES"/*.patch
