@@ -1,0 +1,27 @@
+{
+  "name": "darktable-fedora-rawhide",
+  "build": { "dockerfile": "Dockerfile" },
+  "remoteUser": "dev",
+  "containerUser": "dev",
+
+  "updateRemoteUserUID": true,
+
+ "mounts": [
+    "source=${localEnv:HOME}/.claude,target=/home/dev/.claude,type=bind",
+    "source=${localEnv:HOME}/.config/gh,target=/home/dev/.config/gh,type=bind"
+ ],
+
+
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "anthropic.claude-code",
+        "editorconfig.editorconfig"
+      ],
+      "settings": {
+        "terminal.integrated.defaultProfile.linux": "bash",
+        "files.eol": "\n"
+      }
+    }
+  }
+}
