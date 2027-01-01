@@ -1,82 +1,85 @@
 #!/usr/bin/env bash
-# Bump the Fedora darktable package to a new version.
-#   ./bump.sh prep    clone, set version, fetch sources, test patches
-#   ./bump.sh build   install build dependencies and build the RPMs
-# Nothing is committed, pushed or uploaded.
+# Usage:
+#   ./bump.sh prep                     clone dist-git, apply patches/, fetch sources, run %prep
+#   ./bump.sh build <44|45|rawhide>    build RPMs in a clean mock chroot, results in logs/<release>/
+#   ./bump.sh export                   write the commits in darktable/ back to patches/
+# Nothing is pushed or uploaded.
 set -euo pipefail
 
-VERSION=${VERSION:-5.8.0}
-# SHA256 of the GitHub release tarball (computed locally on 2026-12-30)
+# SHA256 of the darktable 5.8.0 GitHub release tarball (computed locally on 2026-12-30)
 SHA256=${SHA256:-9d97cf3c3adf260efd71cc79cea9ac066c6d8395e967eba64ccf20a0e32731af}
 DISTGIT=${DISTGIT:-https://src.fedoraproject.org/rpms/darktable.git}
-BRANCH=${BRANCH:-rawhide}
 
 ROOT=$(cd "$(dirname "$0")" && pwd)
 PKG=$ROOT/darktable
 LOGS=$ROOT/logs
 SPEC=$PKG/darktable.spec
-mkdir -p "$LOGS"
+PATCHES=$ROOT/patches
+MOCK_FLAGS=(--isolation=simple --no-bootstrap-image)
 
-rpmb() {
-    rpmbuild --define "_topdir $PKG/rpmbuild" --define "_sourcedir $PKG" \
-             --define "_srcrpmdir $PKG" "$@"
-}
+usage() { sed -n '2,6s/^# \{0,1\}//p' "$0"; exit 2; }
+die() { echo "ERROR: $*" >&2; exit 1; }
+base() { cat "$PATCHES/BASE"; }
+patch_ids() { git patch-id --stable | cut -d' ' -f1 | sort; }
 
-add_br() {
-    grep -qF "$1" "$SPEC" && return 0
-    awk -v br="BuildRequires:  $1" \
-        '!d && /^BuildRequires:/ { print br; d=1 } { print }' "$SPEC" > "$SPEC.new"
-    cat "$SPEC.new" > "$SPEC"; rm "$SPEC.new"
-    echo "  + $1"
+# Refuse to throw away work that exists only in the clone.
+check_clone() {
+    [ -z "$(git -C "$PKG" status --porcelain)" ] || die "darktable/ has uncommitted changes"
+    local extra
+    extra=$(comm -23 <(git -C "$PKG" log -p "$(base)..HEAD" | patch_ids) \
+                     <(find "$PATCHES" -name '*.patch' -exec cat {} + | patch_ids))
+    [ -z "$extra" ] || die "darktable/ has commits that are not in patches/ (run ./bump.sh export)"
 }
 
 prep() {
-    [ -d "$PKG" ] || git clone -b "$BRANCH" "$DISTGIT" "$PKG"
+    if [ -d "$PKG" ]; then check_clone; else git clone -b rawhide "$DISTGIT" "$PKG"; fi
     cd "$PKG"
-    # keep rpmbuild output from showing up as a change in the repo
     grep -qx 'rpmbuild/' .git/info/exclude || echo 'rpmbuild/' >> .git/info/exclude
+    git cat-file -e "$(base)^{commit}" 2>/dev/null || git fetch origin
 
-    local old; old=$(awk '/^Version:/ { print $2; exit }' "$SPEC")
-    echo "== Version: $old -> $VERSION"
-    sed -i -E "0,/^Version:/s/^(Version:[[:space:]]*).*/\1$VERSION/" "$SPEC"
-    if ! grep -qE '^Release:.*%\{?\??autorelease' "$SPEC"; then
-        echo "!! No %autorelease: adjust Release and %changelog by hand"
-    fi
-
-    echo "== New BuildRequires in 5.8 (Wayland HDR, OpenCV)"
-    add_br 'pkgconfig(wayland-client) >= 1.20'
-    add_br 'pkgconfig(wayland-scanner)'
-    add_br 'opencv-devel'
+    echo "== Patch series"
+    git switch -q -C update "$(base)"
+    git -c commit.gpgsign=false am "$PATCHES"/*.patch
 
     echo "== Sources"
     spectool -g -C "$PKG" "$SPEC"
-    echo "$SHA256  darktable-$VERSION.tar.xz" | sha256sum -c -
+    echo "$SHA256  $(basename "$(spectool -l -s 0 "$SPEC" | awk '{ print $2 }')")" | sha256sum -c -
 
-    echo "== Patches"
-    grep -nE '^Patch[0-9]*:' "$SPEC" || echo "  (no patches in the spec)"
-    if rpmb -bp --nodeps "$SPEC" > "$LOGS/prep.log" 2>&1; then
+    echo "== %prep"
+    mkdir -p "$LOGS"
+    if rpmbuild -bp --nodeps --define "_topdir $PKG/rpmbuild" --define "_sourcedir $PKG" \
+            "$SPEC" > "$LOGS/prep.log" 2>&1; then
         echo "OK: %prep succeeds"
     else
-        echo "ERROR in %prep, see logs/prep.log:"
-        grep -nE 'Patch #|FAILED|reject|error:|No such file' "$LOGS/prep.log" || tail -20 "$LOGS/prep.log"
-        exit 1
+        tail -20 "$LOGS/prep.log"
+        die "%prep failed, see logs/prep.log"
     fi
 }
 
 build() {
+    local release=$1 branch=f$1 out=$LOGS/$1 srpm
+    [ "$release" = rawhide ] && branch=rawhide
+    [ -f "$SPEC" ] || die "run ./bump.sh prep first"
     cd "$PKG"
-    sudo dnf -y builddep "$SPEC"
-    if rpmb -ba "$SPEC" 2>&1 | tee "$LOGS/build.log"; then
-        find "$PKG/rpmbuild/RPMS" -name '*.rpm'
-        rpmlint "$SPEC" "$PKG/rpmbuild/RPMS" | tee "$LOGS/rpmlint.log" || true
-    else
-        echo "ERROR in build, see logs/build.log"
-        exit 1
-    fi
+    rm -f "$PKG"/*.src.rpm
+    fedpkg --release "$branch" srpm
+    srpm=$(ls "$PKG"/*.src.rpm)
+    mkdir -p "$out"
+    rm -f "$out"/*.rpm
+    mock -r "fedora-$release-x86_64" "${MOCK_FLAGS[@]}" --resultdir "$out" --rebuild "$srpm"
+    ls "$out"/*.rpm
 }
 
-case "${1:-}" in
+export_series() {
+    [ -z "$(git -C "$PKG" status --porcelain)" ] || die "commit your changes in darktable/ first"
+    rm -f "$PATCHES"/*.patch
+    git -C "$PKG" format-patch -q --zero-commit --no-signature -o "$PATCHES" "$(base)"
+    ls "$PATCHES"/*.patch
+}
+
+case "$*" in
     prep) prep ;;
-    build) build ;;
-    *) sed -n '2,5p' "$0"; exit 2 ;;
+    'build 44'|'build 45'|'build rawhide') build "$2" ;;
+    export) export_series ;;
+    *) usage ;;
 esac
