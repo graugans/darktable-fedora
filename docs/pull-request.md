@@ -21,11 +21,15 @@ This updates darktable to 5.8.0 ([release notes](https://github.com/darktable-or
 With both commits applied, on Fedora 44, 45 and Rawhide (x86_64, mock):
 
 - The build succeeds, with OpenCV, Wayland and the system ONNX Runtime enabled.
-- Upgrading from 5.6.2 works and does not install `darktable-mcp`.
+- Upgrading the main package from 5.6.2 works and does not install `darktable-mcp`.
+- A clean install of all packages works.
 - `darktable-mcp` completes an MCP handshake, lists the processing modules, and refuses a write in `--read-only` mode.
 
 Not tested: the GUI, other architectures, and a build of the first commit alone.
 
-rpmlint reports one new warning: `darktable-mcp` has no man page, because upstream does not provide one.
+New rpmlint warnings:
+
+- `darktable-mcp` has no man page, because upstream does not provide one.
+- Four more OpenCL kernel headers are flagged as devel files, like the existing ones. darktable needs them at runtime.
 
 **AI disclosure:** The changes and this description were written with Claude Opus 5.6. Both commits carry an `Assisted-by` trailer.
