@@ -25,20 +25,33 @@ patch_ids() { git patch-id --stable | cut -d' ' -f1 | sort; }
 # build leaves an SRPM in the clone; it is not local work.
 local_changes() { git -C "$PKG" status --porcelain -- ':!*.src.rpm'; }
 
+series() { git -C "$PKG" format-patch --stdout --zero-commit --no-signature "$(base)..$1"; }
+
 # Refuse to throw away work that exists only in the clone.
 check_clone() {
     [ -z "$(local_changes)" ] || die "darktable/ has uncommitted changes"
-    local extra
-    extra=$(comm -23 <(git -C "$PKG" log -p "$(base)..HEAD" | patch_ids) \
-                     <(find "$PATCHES" -name '*.patch' -exec cat {} + | patch_ids))
+    git -C "$PKG" cat-file -e "$(base)^{commit}" 2>/dev/null || git -C "$PKG" fetch -q origin
+    git -C "$PKG" cat-file -e "$(base)^{commit}" || die "the commit in patches/BASE is not in darktable/"
+
+    local known refs=(HEAD) log extra
+    known=$(find "$PATCHES" -name '*.patch' -exec cat {} + | patch_ids)
+    if git -C "$PKG" show-ref -q --verify refs/heads/update; then refs+=(update); fi
+    log=$(git -C "$PKG" log -p "${refs[@]}" --not "$(base)" --remotes)
+    extra=$(comm -23 <(patch_ids <<< "$log" | uniq) <(echo "$known"))
     [ -z "$extra" ] || die "darktable/ has commits that are not in patches/ (run ./bump.sh export)"
+
+    # Same changes, but for example an edited commit message: keep a copy.
+    if [ "${#refs[@]}" -eq 2 ] && ! diff -qB <(series update) <(cat "$PATCHES"/*.patch) > /dev/null; then
+        local backup; backup=backup/$(git -C "$PKG" rev-parse --short update)
+        git -C "$PKG" branch -f "$backup" update
+        echo "== Previous commits kept in darktable/ as branch $backup"
+    fi
 }
 
 prep() {
     if [ -d "$PKG" ]; then check_clone; else git clone -b rawhide "$DISTGIT" "$PKG"; fi
     cd "$PKG"
     grep -qx 'rpmbuild/' .git/info/exclude || echo 'rpmbuild/' >> .git/info/exclude
-    git cat-file -e "$(base)^{commit}" 2>/dev/null || git fetch origin
 
     echo "== Patch series"
     git switch -q -C update "$(base)"

@@ -33,4 +33,37 @@ expect_refusal 'not in patches/'
 touch "$tmp/w/darktable/darktable-1-1.src.rpm"
 if out=$("$tmp/w/bump.sh" export 2>&1); then echo "ok: export ignores a leftover SRPM"
 else echo "FAIL: export with a leftover SRPM: $out"; fail=1; fi
+
+# prep may stop later in this sandbox; only the surviving commits matter here.
+clone=$tmp/w/darktable
+run_prep() { DISTGIT=$tmp/distgit "$tmp/w/bump.sh" prep > "$tmp/out" 2>&1 || true; }
+on_branch() { git -C "$clone" log --branches --format=%s | grep -qxF "$1"; }
+
+git -C "$clone" switch -q -C update
+echo more >> "$clone/darktable.spec"
+git -C "$clone" commit -q -am 'second commit'
+"$tmp/w/bump.sh" export > /dev/null
+run_prep
+if [ -z "$(git -C "$clone" branch --list 'backup/*')" ]; then echo "ok: no backup when nothing changed"
+else echo "FAIL: needless backup branch"; fail=1; fi
+git -C "$clone" commit -q --amend -m 'edited message'
+git -C "$clone" switch -q --detach
+git -C "$clone" branch -q -D rawhide
+git -C "$clone" switch -q update
+run_prep
+if on_branch 'edited message'; then echo "ok: an edited commit message survives"
+else echo "FAIL: edited message lost: $(cat "$tmp/out")"; fail=1; fi
+
+git -C "$clone" switch -q -C update "$(cat "$tmp/w/patches/BASE")"
+echo more >> "$clone/darktable.spec"
+git -C "$clone" commit -q -am 'work on update'
+git -C "$clone" switch -q -c other "$(cat "$tmp/w/patches/BASE")"
+expect_refusal 'not in patches/'
+
+echo 'Version: 2' > "$tmp/distgit/other"
+git -C "$tmp/distgit" add . && git -C "$tmp/distgit" commit -q -m 'new base'
+git -C "$tmp/distgit" rev-parse HEAD > "$tmp/w/patches/BASE"
+git -C "$clone" switch -q update
+expect_refusal 'not in patches/'
+on_branch 'work on update' || { echo 'FAIL: commit lost after BASE moved'; fail=1; }
 exit $fail
