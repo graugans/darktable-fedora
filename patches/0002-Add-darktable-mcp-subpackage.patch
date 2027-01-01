@@ -7,7 +7,7 @@ darktable 5.8 includes an MCP server that gives AI agents access to the
 raw processing engine. Ship it separately so that only users who want it
 install it.
 
-Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Assisted-by: Claude Opus 5.6
 ---
  darktable.spec | 20 +++++++++++++++++---
  1 file changed, 17 insertions(+), 3 deletions(-)

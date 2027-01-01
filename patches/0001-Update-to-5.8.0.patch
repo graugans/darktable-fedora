@@ -7,7 +7,7 @@ Add the build dependencies for HDR bracket alignment (OpenCV) and for
 color-managed display on Wayland. The new MCP server stays disabled here;
 it is added as a subpackage separately.
 
-Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Assisted-by: Claude Opus 5.6
 ---
  .gitignore     | 1 +
  darktable.spec | 9 +++++++--
