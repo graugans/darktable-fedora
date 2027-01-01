@@ -7,7 +7,7 @@ RUN dnf -y upgrade --refresh && \
         ripgrep sudo which && \
     dnf clean all
 
-RUN useradd -m -G wheel dev && \
+RUN useradd -m -G wheel,mock dev && \
     echo 'dev ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/dev && \
     chmod 0440 /etc/sudoers.d/dev
 USER dev

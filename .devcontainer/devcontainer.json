@@ -6,6 +6,9 @@
 
   "updateRemoteUserUID": true,
 
+  // mock needs to mount filesystems and create namespaces
+  "runArgs": ["--cap-add=SYS_ADMIN"],
+
  "mounts": [
     "source=${localEnv:HOME}/.claude,target=/home/dev/.claude,type=bind",
     "source=${localEnv:HOME}/.config/gh,target=/home/dev/.config/gh,type=bind"
