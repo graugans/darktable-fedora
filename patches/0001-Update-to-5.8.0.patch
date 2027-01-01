@@ -1,0 +1,80 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Christian Ege <ch@ege.io>
+Date: Fri, 1 Jan 2027 13:40:08 +0000
+Subject: [PATCH 1/2] Update to 5.8.0
+
+Add the build dependencies for HDR bracket alignment (OpenCV) and for
+color-managed display on Wayland. The new MCP server stays disabled here;
+it is added as a subpackage separately.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ .gitignore     | 1 +
+ darktable.spec | 9 +++++++--
+ sources        | 2 +-
+ 3 files changed, 9 insertions(+), 3 deletions(-)
+
+diff --git a/.gitignore b/.gitignore
+index f791d15..1e4e99d 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -82,3 +82,4 @@
+ /darktable-5.6.0.tar.xz
+ /darktable-5.6.1.tar.xz
+ /darktable-5.6.2.tar.xz
++/darktable-5.8.0.tar.xz
+diff --git a/darktable.spec b/darktable.spec
+index 8b5f688..1e9d257 100644
+--- a/darktable.spec
++++ b/darktable.spec
+@@ -6,7 +6,7 @@
+ ###
+ 
+ Name: darktable
+-Version: 5.6.2
++Version: 5.8.0
+ Release: %autorelease
+ 
+ Summary: Utility to organize and develop raw images
+@@ -70,6 +70,7 @@ BuildRequires: libarchive-devel >= 3.8.5
+ BuildRequires: onnxruntime-devel >= 1.18
+ Suggests: onnxruntime
+ %endif
++BuildRequires: opencv-devel >= 4
+ BuildRequires: openjpeg2-devel
+ BuildRequires: osm-gps-map-devel >= 1.0
+ BuildRequires: perl-interpreter
+@@ -83,6 +84,8 @@ BuildRequires: potrace-devel >= 1.16
+ BuildRequires: pugixml-devel >= 1.8
+ BuildRequires: cmake(SDL2)
+ BuildRequires: sqlite-devel >= 3.26
++BuildRequires: pkgconfig(wayland-client) >= 1.20
++BuildRequires: pkgconfig(wayland-scanner)
+ BuildRequires: zlib-devel >= 1.2.11
+ 
+ Requires: iso-codes >= 3.66
+@@ -149,6 +152,7 @@ sed -i -e 's, \"external/CL/\*\.h\" , ,' src/CMakeLists.txt
+         -DBUILD_NOISE_TOOLS=ON \
+         -DBUILD_CURVE_TOOLS=ON \
+         -DRAWSPEED_ENABLE_LTO=ON \
++        -DUSE_MCP=OFF \
+         -DUSE_AI=ON \
+         -DONNXRUNTIME_OFFLINE=ON
+ %elif (%{defined fedora} && 0%{?fedora} == 43)
+@@ -159,7 +163,8 @@ sed -i -e 's, \"external/CL/\*\.h\" , ,' src/CMakeLists.txt
+         -DBINARY_PACKAGE_BUILD=1 \
+         -DBUILD_NOISE_TOOLS=ON \
+         -DBUILD_CURVE_TOOLS=ON \
+-        -DRAWSPEED_ENABLE_LTO=ON
++        -DRAWSPEED_ENABLE_LTO=ON \
++        -DUSE_MCP=OFF
+ %endif
+ 
+ 
+diff --git a/sources b/sources
+index f04489d..c385bb3 100644
+--- a/sources
++++ b/sources
+@@ -1 +1 @@
+-SHA512 (darktable-5.6.2.tar.xz) = 48ac5ab83447578639d4da057fb957ee70e9028ef03205be584c29baa5a89ef1c474f58620977b8c3c11fbcc52e68519869c86a88e4d2a59bc593d7f3db214aa
++SHA512 (darktable-5.8.0.tar.xz) = ec346de2b42f0317f7b88bea8172a0e762322fe0baf53422d0df359a6502e28daf3407fefe38de3e2568456f5eea562afd0b039a5369150ae2d44bc0c1751a27

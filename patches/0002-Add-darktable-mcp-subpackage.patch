@@ -1,0 +1,72 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Christian Ege <ch@ege.io>
+Date: Fri, 1 Jan 2027 13:40:08 +0000
+Subject: [PATCH 2/2] Add darktable-mcp subpackage
+
+darktable 5.8 includes an MCP server that gives AI agents access to the
+raw processing engine. Ship it separately so that only users who want it
+install it.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ darktable.spec | 20 +++++++++++++++++---
+ 1 file changed, 17 insertions(+), 3 deletions(-)
+
+diff --git a/darktable.spec b/darktable.spec
+index 1e9d257..63c9932 100644
+--- a/darktable.spec
++++ b/darktable.spec
+@@ -133,6 +133,16 @@ This package provides the basecurve tool from tools/basecurve/.
+ Another option to solve the same problem might be the darktable-chart module
+ from the darktable package.
+ 
++%package mcp
++Summary:        Model Context Protocol server for darktable
++Requires:       %{name}%{?_isa} = %{version}-%{release}
++
++%description mcp
++darktable-mcp is a headless server that exposes darktable's raw processing
++engine to AI agents over the Model Context Protocol (MCP). It communicates over
++standard input and output, and can list modules, render images and read the
++history, styles and metadata stored in a darktable library.
++
+ %prep
+ #%{gpgverify} --keyring='%{SOURCE2}' --signature='%{SOURCE1}' --data='%{SOURCE0}'
+ %autosetup -p1
+@@ -152,7 +162,6 @@ sed -i -e 's, \"external/CL/\*\.h\" , ,' src/CMakeLists.txt
+         -DBUILD_NOISE_TOOLS=ON \
+         -DBUILD_CURVE_TOOLS=ON \
+         -DRAWSPEED_ENABLE_LTO=ON \
+-        -DUSE_MCP=OFF \
+         -DUSE_AI=ON \
+         -DONNXRUNTIME_OFFLINE=ON
+ %elif (%{defined fedora} && 0%{?fedora} == 43)
+@@ -163,8 +172,7 @@ sed -i -e 's, \"external/CL/\*\.h\" , ,' src/CMakeLists.txt
+         -DBINARY_PACKAGE_BUILD=1 \
+         -DBUILD_NOISE_TOOLS=ON \
+         -DBUILD_CURVE_TOOLS=ON \
+-        -DRAWSPEED_ENABLE_LTO=ON \
+-        -DUSE_MCP=OFF
++        -DRAWSPEED_ENABLE_LTO=ON
+ %endif
+ 
+ 
+@@ -192,6 +200,7 @@ appstream-util validate-relax --nonet %{buildroot}%{_datadir}/metainfo/org.darkt
+ %{_bindir}/darktable-rs-identify
+ %{_libdir}/darktable
+ %{_datadir}/darktable
++%exclude %{_datadir}/darktable/mcp_tools.json
+ %{_datadir}/applications/org.darktable.darktable.desktop
+ %{_datadir}/metainfo/org.darktable.darktable.appdata.xml
+ %{_datadir}/icons/hicolor/*/apps/darktable*
+@@ -212,5 +221,10 @@ appstream-util validate-relax --nonet %{buildroot}%{_datadir}/metainfo/org.darkt
+ %{_libexecdir}/darktable/tools/darktable-curve-tool
+ %{_libexecdir}/darktable/tools/darktable-curve-tool-helper
+ 
++%files mcp
++%doc src/mcp/README.md
++%{_bindir}/darktable-mcp
++%{_datadir}/darktable/mcp_tools.json
++
+ %changelog
+ %autochangelog
