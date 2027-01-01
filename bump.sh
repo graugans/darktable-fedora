@@ -6,7 +6,10 @@
 # Nothing is pushed or uploaded.
 set -euo pipefail
 
-# SHA256 of the darktable 5.8.0 GitHub release tarball (computed locally on 2026-12-30)
+# Renovate proposes new releases here. SHA256 and patches/ must be updated by hand.
+# renovate: datasource=github-releases depName=darktable-org/darktable
+VERSION=5.8.0
+# SHA256 of the GitHub release tarball for VERSION (computed locally)
 SHA256=${SHA256:-9d97cf3c3adf260efd71cc79cea9ac066c6d8395e967eba64ccf20a0e32731af}
 DISTGIT=${DISTGIT:-https://src.fedoraproject.org/rpms/darktable.git}
 
@@ -56,6 +59,9 @@ prep() {
     echo "== Patch series"
     git switch -q -C update "$(base)"
     git -c commit.gpgsign=false am "$PATCHES"/*.patch
+
+    local patched; patched=$(awk '/^Version:/ { print $2; exit }' "$SPEC")
+    [ "$patched" = "$VERSION" ] || die "patches/ build version $patched, but VERSION is $VERSION"
 
     echo "== Sources"
     spectool -g -C "$PKG" "$SPEC"

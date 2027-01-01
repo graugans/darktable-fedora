@@ -30,6 +30,12 @@ tests/install_test.sh 44    # upgrade from Fedora's version, then run darktable-
 Commit your changes in `darktable/`, then run `./bump.sh export` to write them
 back to `patches/`. `patches/BASE` is the Fedora commit the patches apply to.
 
+## New darktable releases
+
+Renovate opens a pull request here when darktable publishes a new release. It
+only changes `VERSION` in `bump.sh`. Before merging, update `SHA256` there and
+the version and `sources` in the patches, then build and test again.
+
 ## License
 
 The scripts are covered by [LICENSE](LICENSE). The patches in `patches/` are

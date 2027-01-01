@@ -46,6 +46,8 @@ git -C "$clone" commit -q -am 'second commit'
 run_prep
 if [ -z "$(git -C "$clone" branch --list 'backup/*')" ]; then echo "ok: no backup when nothing changed"
 else echo "FAIL: needless backup branch"; fail=1; fi
+if grep -q 'patches/ build version 1, but VERSION is' "$tmp/out"; then echo "ok: reports patches for another version"
+else echo "FAIL: version mismatch not reported: $(cat "$tmp/out")"; fail=1; fi
 git -C "$clone" commit -q --amend -m 'edited message'
 git -C "$clone" switch -q --detach
 git -C "$clone" branch -q -D rawhide
